@@ -2,7 +2,7 @@
 title: 远程串流宿舍电脑：Tailscale + WoL + 合盖串流实战记录       
 published: 2026-12-07
 description: '远程开机+串流'
-image: ''
+image: './images/zako.png'
 tags: [软件, 日常, 折腾]
 category: '折腾'
 draft: false 
