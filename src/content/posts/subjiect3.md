@@ -2,10 +2,10 @@
 title: 坎坷的科三
 published: 2026-08-17
 description: '有过跌倒, 终获成功'
-image: ''
-tags: [学习]
-category: './images/Driver_license.jpg'
-draft: true 
+image: './images/Driver_license.jpg'
+tags: [学习, 驾照]
+category: '学习'
+draft: false 
 lang: ''
 ---
 ## 考试经过
