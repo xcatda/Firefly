@@ -37,6 +37,22 @@ export const galleryConfig: GalleryConfig = {
 			date: "2026-07-03",
 			tags: ["我的世界"],
 		},
+		{
+			id: "Others",
+			name: "其他",
+			description: "未分类",
+			location: "其他",
+			date: "2026-12-15",
+			tags: ["其他"],
+		},
+		{
+			id: "Camera",
+			name: "摄影集",
+			description: "瞎拍, 乱拍, 拍着玩, 好玩, 真好玩",
+			location: "中国",
+			date: "2026-12-15",
+			tags: ["摄影集"],
+		},
 	],
 
 	// 瀑布流最小列宽(px)，浏览器根据容器宽度自动计算列数，默认 240
