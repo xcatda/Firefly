@@ -5,7 +5,7 @@ description: '[微独创]小米8屏幕指纹版刷入澎湃3, 顺带修复各种
 image: './images/HyperOS3.png'
 tags: [折腾, 刷机]
 category: '折腾'
-draft: false 
+draft: true 
 lang: ''
 ---
 
