@@ -3,7 +3,7 @@ title: PSP怪物猎人存档导入
 published: 2026-03-28
 description: '导入别人的存档'
 image: './images/MHP3.png'
-tags: [折腾, 游戏]
+tags: [折腾, 游戏, PSP]
 category: '折腾'
 draft: false 
 lang: ''
