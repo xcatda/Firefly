@@ -98,6 +98,20 @@ if (fallbackPath && !isLocal && !isFallbackPublic) {
 const imageClass = "w-full h-full object-cover";
 const imageStyle = `object-position: ${position};`;
 
+// 按原图比例生成响应式尺寸，避免 Astro 图片服务以固定比例裁掉封面内容
+const getPictureSize = (meta: ImageMetadata | null) => {
+	const width = preview ? 400 : 1200;
+	if (!meta?.width || !meta?.height) {
+		return { width, height: undefined as number | undefined };
+	}
+	return {
+		width,
+		height: Math.round((width * meta.height) / meta.width),
+	};
+};
+const fallbackSize = getPictureSize(fallbackImg);
+const mainSize = getPictureSize(img);
+
 // 响应式配置
 const widths = preview ? [320, 480, 640, 960] : [800, 1200, 1600, 2000];
 const sizes = preview
@@ -147,8 +161,8 @@ const remoteReferrerPolicy =
 				alt="Fallback cover"
 				class={imageClass}
 				style={imageStyle}
-				width={preview ? 400 : 1200}
-				height={preview ? 300 : 800}
+				width={fallbackSize.width}
+				height={fallbackSize.height}
 				loading="lazy"
 				formats={formats}
 				fallbackFormat={fallbackFormat}
@@ -180,8 +194,8 @@ const remoteReferrerPolicy =
 			alt={alt || ""}
 			class={imageClass}
 			style={imageStyle}
-			width={preview ? 400 : 1200}
-			height={preview ? 300 : 800}
+			width={mainSize.width}
+			height={mainSize.height}
 			loading={loading}
 			formats={formats}
 			fallbackFormat={fallbackFormat}
