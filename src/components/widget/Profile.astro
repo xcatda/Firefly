@@ -3,13 +3,23 @@ import { Icon } from "astro-icon/components";
 import ImageWrapper from "@/components/common/ImageWrapper.astro";
 import { profileConfig } from "@/config/profileConfig";
 import { url } from "@/utils/url-utils";
+
+const aboutUrl = url("/about/");
+const shyUrl = url("/shy/");
+// 首次落地彩蛋页时先锁住头像，防止脚本加载前的连点把页面带去关于我；
+// 之后的 swup 导航由客户端 syncAvatarLock 动态同步（静态侧栏不会被 swup 替换）
+const isShyPage = Astro.url.pathname === shyUrl;
 ---
 
 <div class="card-base p-3">
   <a
     aria-label="Go to About Page"
-    href={url("/about/")}
-    class="group block relative mx-auto mt-1 lg:mx-0 lg:mt-0 mb-3
+    href={isShyPage ? undefined : aboutUrl}
+    data-avatar-link
+    data-about-url={aboutUrl}
+    data-shy-url={shyUrl}
+    data-no-swup={isShyPage ? "" : undefined}
+    class="group block relative mx-auto mt-1 lg:mx-0 lg:mt-0 mb-3 cursor-pointer
        max-w-48 lg:max-w-none overflow-hidden rounded-xl active:scale-95"
   >
     <div
@@ -108,3 +118,199 @@ import { url } from "@/utils/url-utils";
         </div>
   </div>
 </div>
+
+<script>
+  interface ShyTapState {
+    count: number;
+    lastTap: number;
+    leavingUntil: number;
+  }
+
+  const TAP_WINDOW = 3000; // 连击间隔上限（毫秒）
+  const TAP_TARGET = 10; // 连点次数
+  const NAV_IDLE_GAP = 600; // 两次点击间隔超过此值视为新一轮，保证单点始终正常跳转
+  const SINGLE_CLICK_DELAY = 180; // 单点延迟确认时间，用来区分「单点」与「猛点」
+  const LEAVE_GUARD_MS = 1500; // 跳转彩蛋页过程中的残留点击保护
+  const STORAGE_KEY = "shyAvatarTap";
+
+  const w = window as Window & {
+    __shyAvatarListenerInstalled?: boolean;
+    __shyAvatarNavTimer?: number;
+  };
+
+  function readState(): ShyTapState {
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<ShyTapState>;
+        return {
+          count: Number(parsed.count) || 0,
+          lastTap: Number(parsed.lastTap) || 0,
+          leavingUntil: Number(parsed.leavingUntil) || 0,
+        };
+      }
+    } catch {
+      // 忽略隐私模式等存储不可用情况
+    }
+    return { count: 0, lastTap: 0, leavingUntil: 0 };
+  }
+
+  function writeState(state: ShyTapState) {
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // 忽略存储不可用情况
+    }
+  }
+
+  function shyPathOf(link: HTMLAnchorElement | null) {
+    return new URL(link?.dataset.shyUrl || "/shy/", window.location.origin).pathname;
+  }
+
+  // 吞掉点击：preventDefault 阻止浏览器跳转，stopPropagation 阻止 swup 的冒泡委托接手
+  function swallowTap(event: MouseEvent, link: HTMLAnchorElement, withWiggle = true) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!withWiggle) return;
+    link.classList.remove("avatar-shy-tap");
+    void link.offsetWidth;
+    link.classList.add("avatar-shy-tap");
+  }
+
+  function cancelPendingAboutNav() {
+    if (w.__shyAvatarNavTimer) {
+      window.clearTimeout(w.__shyAvatarNavTimer);
+      w.__shyAvatarNavTimer = undefined;
+    }
+  }
+
+  function goTo(url: string) {
+    const swup = (window as Window & { swup?: { navigate?: (to: string) => void } }).swup;
+    if (swup && typeof swup.navigate === "function") {
+      swup.navigate(url);
+    } else {
+      window.location.href = url;
+    }
+  }
+
+  // 头像位于 swup 容器之外的静态侧栏，必须在每次导航时按当前地址同步锁定状态
+  function syncAvatarLock() {
+    const link = document.querySelector<HTMLAnchorElement>("a[data-avatar-link]");
+    if (!link) return;
+    const onShyPage = window.location.pathname === shyPathOf(link);
+    if (onShyPage) {
+      link.setAttribute("data-no-swup", "");
+      link.removeAttribute("href");
+    } else {
+      link.removeAttribute("data-no-swup");
+      if (!link.getAttribute("href")) {
+        link.setAttribute("href", link.dataset.aboutUrl || "/about/");
+      }
+    }
+  }
+
+  function emptyState(): ShyTapState {
+    return { count: 0, lastTap: 0, leavingUntil: 0 };
+  }
+
+  // 页面落地 / 后退恢复时重置过期计数，避免从彩蛋页返回后残留状态影响点击
+  function resetOnPageArrival() {
+    cancelPendingAboutNav();
+    syncAvatarLock();
+    const state = readState();
+    const now = Date.now();
+    const onShyPage = window.location.pathname === shyPathOf(document.querySelector<HTMLAnchorElement>("a[data-avatar-link]"));
+    if (onShyPage || now - state.lastTap > NAV_IDLE_GAP) {
+      if (state.count || state.lastTap) {
+        writeState({ ...emptyState(), leavingUntil: onShyPage ? state.leavingUntil : 0 });
+      }
+    } else if (state.leavingUntil && now >= state.leavingUntil) {
+      writeState({ ...state, leavingUntil: 0 });
+    }
+  }
+
+  resetOnPageArrival();
+  document.addEventListener("swup:content:replace", resetOnPageArrival);
+  document.addEventListener("swup:page:view", resetOnPageArrival);
+  window.addEventListener("popstate", resetOnPageArrival);
+  window.addEventListener("pageshow", resetOnPageArrival);
+
+  if (!w.__shyAvatarListenerInstalled) {
+    w.__shyAvatarListenerInstalled = true;
+
+    // 捕获阶段先于 swup（documentElement 冒泡委托）处理
+    document.addEventListener(
+      "click",
+      (event) => {
+        const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>("a[data-avatar-link]");
+        if (!link) return;
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+        const now = Date.now();
+        const state = readState();
+        const targetShyPath = shyPathOf(link);
+        const aboutUrl = link.getAttribute("href") || "/about/";
+        const shyUrl = link.dataset.shyUrl || "/shy/";
+
+        // 彩蛋页 / 跳转彩蛋页过程中的残留点击：只抖动，绝不跳转也不计数
+        if (
+          window.location.pathname === targetShyPath ||
+          link.hasAttribute("data-no-swup") ||
+          now < state.leavingUntil
+        ) {
+          cancelPendingAboutNav();
+          swallowTap(event, link);
+          return;
+        }
+
+        // 间隔够长就重新从 1 开始，避免间隔较久的单点被残留计数吞掉
+        if (now - state.lastTap > NAV_IDLE_GAP) state.count = 0;
+        state.count = state.count > 0 && now - state.lastTap <= TAP_WINDOW ? state.count + 1 : 1;
+        state.lastTap = now;
+        cancelPendingAboutNav();
+
+        if (state.count >= TAP_TARGET) {
+          writeState({ count: 0, lastTap: 0, leavingUntil: now + LEAVE_GUARD_MS });
+          swallowTap(event, link);
+          window.location.href = shyUrl;
+          return;
+        }
+
+        writeState(state);
+        swallowTap(event, link, state.count >= 2);
+
+        // 单点：短暂确认没有后续连点后再跳「关于我」；连点则继续累加到彩蛋页
+        if (state.count === 1) {
+          w.__shyAvatarNavTimer = window.setTimeout(() => {
+            w.__shyAvatarNavTimer = undefined;
+            const current = readState();
+            if (current.count === 1 && window.location.pathname !== targetShyPath && Date.now() >= current.leavingUntil) {
+              writeState(emptyState());
+              goTo(aboutUrl);
+            }
+          }, SINGLE_CLICK_DELAY);
+        }
+      },
+      true,
+    );
+  }
+</script>
+
+<style>
+  :global(a[data-avatar-link].avatar-shy-tap) {
+    animation: avatar-shy-shake 0.28s ease;
+  }
+
+  @keyframes avatar-shy-shake {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    35% {
+      transform: scale(0.96) rotate(-1.5deg);
+    }
+    70% {
+      transform: scale(1.02) rotate(1deg);
+    }
+  }
+</style>

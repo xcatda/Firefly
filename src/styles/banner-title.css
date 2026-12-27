@@ -13,6 +13,11 @@
     text-shadow: 0 2px 16px rgba(0, 0, 0, 0.6);
 }
 
+/* 动态问候语：JS 启用时等客户端填入本地时间文案后再显示，避免静态文案闪烁 */
+.firefly-js .banner-home-text-overlay:not([data-greeting-ready]) {
+    opacity: 0;
+}
+
 /* 横幅背景暗层透明度 */
 .banner-dim-overlay {
     background: rgba(0, 0, 0, 0.15);

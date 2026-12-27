@@ -70,7 +70,12 @@ export const backgroundWallpaper: BackgroundWallpaperConfig = {
 			enable: true,
 			// 是否允许用户通过控制面板切换横幅标题显示
 			switchable: true,
-			// 主页横幅主标题
+			// 动态问候语：按访问者本地时间与节日显示不同主标题/副标题
+			// 文案与节日日期在 src/config/greetingConfig.ts 中编辑
+			greeting: {
+				enable: true,
+			},
+			// 主页横幅主标题（动态问候语关闭时的默认标题）
 			title: "Lovely firefly!",
 			// 主页横幅主标题字体大小
 			titleSize: "3.8rem",
@@ -91,11 +96,11 @@ export const backgroundWallpaper: BackgroundWallpaperConfig = {
 				// 打字机关闭 → 每次刷新随机显示一条副标题
 				enable: true,
 				// 打字速度（毫秒）
-				speed: 100,
+				speed: 130,
 				// 删除速度（毫秒）
-				deleteSpeed: 50,
+				deleteSpeed: 60,
 				// 完全显示后的暂停时间（毫秒）
-				pauseTime: 2000,
+				pauseTime: 6000,
 			},
 		},
 		// 图片来源

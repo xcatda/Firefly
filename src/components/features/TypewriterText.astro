@@ -166,6 +166,9 @@ const textData = Array.isArray(text) ? JSON.stringify(text) : text;
     runInitWithDelay();
   }
 
+  // 支持外部动态更新 data-text 后重新初始化（如主页按时段/节日切换问候语）
+  document.addEventListener("typewriter:reinit", runInitWithDelay);
+
   // 支持页面切换时重新初始化（兼容不同 swup 事件名）
   document.addEventListener("swup:contentReplaced", runInitWithDelay);
   document.addEventListener("swup:content:replace", runInitWithDelay);

@@ -570,6 +570,9 @@ export type BackgroundWallpaperConfig = {
 		homeText?: {
 			enable: boolean; // 是否在首页显示自定义文字（全局开关）
 			switchable?: boolean; // 是否允许用户通过控制面板切换横幅标题显示
+			greeting?: {
+				enable?: boolean; // 是否启用按时间/节日变化的动态问候语（配置见 src/config/greetingConfig.ts）
+			};
 			title?: string; // 主标题
 			subtitle?: string | string[]; // 副标题，支持单个字符串或字符串数组
 			titleSize?: string; // 主标题字体大小，如 "3.5rem"

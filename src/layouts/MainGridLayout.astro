@@ -25,6 +25,7 @@ import {
 import I18nKey from "@/i18n/i18nKey";
 import { i18n } from "@/i18n/translation";
 import { formatDateToYYYYMMDD } from "@/utils/date-utils";
+import { getHomeGreeting } from "@/utils/greeting-utils";
 import { getImageQuality } from "@/utils/image-utils";
 import { getBackgroundImages, isHomePage } from "@/utils/layout-utils";
 import {
@@ -133,16 +134,26 @@ const shouldRenderCategoryBar = !!siteConfig.categoryBar;
 // 检查是否在文章详情页
 const isPostPage = !!postSlug;
 
+// 动态问候语：按时间/节日切换主页标题与副标题（客户端会按访问者本地时间覆盖）
+const homeTextConfig = backgroundWallpaper.banner?.homeText;
+const greetingEnabled = homeTextConfig?.greeting?.enable ?? false;
+const initialGreeting = greetingEnabled ? getHomeGreeting() : null;
+const homeTitle = greetingEnabled
+	? (initialGreeting?.title ?? "")
+	: (homeTextConfig?.title ?? "");
+const homeSubtitles: string | string[] = greetingEnabled
+	? (initialGreeting?.subtitles ?? homeTextConfig?.subtitle ?? [])
+	: (homeTextConfig?.subtitle ?? "");
+
 // 随机选择副标题（当打字机关闭且为数组时）
-const getRandomSubtitle = () => {
-	const subtitle = backgroundWallpaper.banner?.homeText?.subtitle;
+const getRandomSubtitle = (subtitle: string | string[]) => {
 	if (Array.isArray(subtitle)) {
 		const randomIndex = Math.floor(Math.random() * subtitle.length);
 		return subtitle[randomIndex];
 	}
 	return subtitle;
 };
-const randomSubtitle = getRandomSubtitle();
+const randomSubtitle = getRandomSubtitle(homeSubtitles);
 
 // 主页横幅文本只在首页且全局开关为 true 时显示，不区分设备
 const homeTextEnable = backgroundWallpaper.banner?.homeText?.enable;
@@ -626,23 +637,24 @@ const bannerCarouselInterval = Math.max(
     </div>
 
     <div id="banner-overlay-container" class="absolute inset-0 z-20 pointer-events-none transition-swup-fade">    <!-- Home page text overlay - 始终渲染以便切换模式时控制显示 -->
+    <script is:inline>document.documentElement.classList.add('firefly-js');</script>
     {homeTextEnable && (
-        <div class={`banner-home-text-overlay absolute inset-0 z-20 flex items-center justify-center ${!showHomeText ? 'hidden' : ''}`}>
+        <div class={`banner-home-text-overlay absolute inset-0 z-20 flex items-center justify-center ${!showHomeText ? 'hidden' : ''}`} data-greeting-enabled={String(greetingEnabled)}>
             <div class="w-4/5 lg:w-3/4 text-center mb-0">
                 <div class="flex flex-col">
-                    {backgroundWallpaper.banner?.homeText?.title && (
-                        <div class="banner-title font-bold text-white mb-2 lg:mb-4 leading-tight" style={{ '--banner-title-size': backgroundWallpaper.banner.homeText.titleSize || "3rem" }}>
-                            {backgroundWallpaper.banner.homeText.title}
+                    {homeTitle && (
+                        <div id="banner-greeting-title" class="banner-title font-bold text-white mb-2 lg:mb-4 leading-tight" style={{ '--banner-title-size': homeTextConfig?.titleSize || "3rem" }}>
+                            {homeTitle}
                         </div>
                     )}
-                    {backgroundWallpaper.banner?.homeText?.subtitle && (
-                        <div id="banner-subtitle" class="banner-subtitle text-white/90 leading-snug" style={{ fontSize: backgroundWallpaper.banner.homeText.subtitleSize || "1.5rem" }} data-subtitles={JSON.stringify(backgroundWallpaper.banner.homeText.subtitle)}>
-                            {backgroundWallpaper.banner.homeText.typewriter?.enable ? (
+                    {homeSubtitles && (
+                        <div id="banner-subtitle" class="banner-subtitle text-white/90 leading-snug" style={{ fontSize: homeTextConfig?.subtitleSize || "1.5rem" }} data-subtitles={JSON.stringify(homeSubtitles)}>
+                            {homeTextConfig?.typewriter?.enable ? (
                                 <TypewriterText
-                                    text={backgroundWallpaper.banner.homeText.subtitle}
-                                    speed={backgroundWallpaper.banner.homeText.typewriter.speed}
-                                    deleteSpeed={backgroundWallpaper.banner.homeText.typewriter.deleteSpeed}
-                                    pauseTime={backgroundWallpaper.banner.homeText.typewriter.pauseTime}
+                                    text={homeSubtitles}
+                                    speed={homeTextConfig.typewriter.speed}
+                                    deleteSpeed={homeTextConfig.typewriter.deleteSpeed}
+                                    pauseTime={homeTextConfig.typewriter.pauseTime}
                                 />
                             ) : (
                                 randomSubtitle
@@ -681,6 +693,65 @@ const bannerCarouselInterval = Math.max(
 
         // Run on initial load
         setRandomSubtitle();
+    </script>
+
+    <script>
+        import { formatGreetingDate, getHomeGreeting } from "@/utils/greeting-utils";
+
+        interface GreetingWindow extends Window {
+            __fireflyGreetingKey?: string;
+            __fireflyGreetingTimer?: number;
+            fireflyCachedSubtitle?: string;
+        }
+
+        function applyHomeGreeting(force = false) {
+            const overlay = document.querySelector<HTMLElement>(".banner-home-text-overlay");
+            if (!overlay || overlay.dataset.greetingEnabled !== "true") return;
+
+            const titleEl = document.getElementById("banner-greeting-title");
+            const subtitleEl = document.getElementById("banner-subtitle");
+            if (!titleEl || !subtitleEl) return;
+
+            const now = new Date();
+            const greeting = getHomeGreeting(now);
+            // key 不含随机的台词池，避免每分钟检查时重置打字机
+            const key = `${formatGreetingDate(now)}|${greeting.title}|${greeting.festival ?? ""}`;
+            const w = window as GreetingWindow;
+            if (!force && w.__fireflyGreetingKey === key) return;
+            w.__fireflyGreetingKey = key;
+
+            titleEl.textContent = greeting.title;
+            subtitleEl.dataset.subtitles = JSON.stringify(greeting.subtitles);
+            w.fireflyCachedSubtitle = undefined;
+
+            const typewriterEl = subtitleEl.querySelector<HTMLElement>(".typewriter");
+            if (typewriterEl) {
+                typewriterEl.dataset.text = JSON.stringify(greeting.subtitles);
+                document.dispatchEvent(new CustomEvent("typewriter:reinit"));
+            } else {
+                const idx = Math.floor(Math.random() * greeting.subtitles.length);
+                subtitleEl.textContent = greeting.subtitles[idx] ?? "";
+            }
+            overlay.dataset.greetingReady = "true";
+        }
+
+        function initHomeGreeting() {
+            applyHomeGreeting(true);
+            const w = window as GreetingWindow;
+            if (!w.__fireflyGreetingTimer) {
+                w.__fireflyGreetingTimer = window.setInterval(() => applyHomeGreeting(), 60_000);
+            }
+        }
+
+        initHomeGreeting();
+        const reapplyGreeting = () => window.setTimeout(() => applyHomeGreeting(true), 30);
+        document.addEventListener("swup:contentReplaced", reapplyGreeting);
+        document.addEventListener("swup:content:replace", reapplyGreeting);
+        document.addEventListener("swup:page:view", reapplyGreeting);
+        if (window.swup?.hooks) {
+            window.swup.hooks.on("content:replace", reapplyGreeting);
+            window.swup.hooks.on("page:view", reapplyGreeting);
+        }
     </script>
 
     <!-- Non-home non-post page title overlay (desktop only) -->

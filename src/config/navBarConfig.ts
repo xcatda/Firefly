@@ -17,6 +17,13 @@ const getDynamicNavBarConfig = (): NavBarConfig => {
 
 		// 归档
 		LinkPreset.Archive,
+
+		// 随心记
+		{
+			name: "随心记",
+			url: "/notes/",
+			icon: "material-symbols:edit-note-rounded",
+		},
 	];
 
 	// 根据配置决定是否添加友链，在siteConfig关闭pages.friends时导航栏不显示友链
@@ -87,6 +94,11 @@ const getDynamicNavBarConfig = (): NavBarConfig => {
 				url: "https://qm.qq.com/q/phje9ftc3K",
 				external: true,
 				icon: "fa7-brands:qq",
+			},
+			{
+				name: "常用文件下载",
+				url: "/posts/apps/",
+				icon: "material-symbols:download-rounded",
 			},
 		],
 	});
