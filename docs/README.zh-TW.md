@@ -7,6 +7,8 @@
 > 一款清新美觀的 Astro 靜態部落格主題範本，基於 Firefly 範本改造
 > 
 
+</div>
+
 
 ---
 📖 README：

@@ -7,6 +7,8 @@
 > A fresh and elegant Astro static blog theme template, customized based on Firefly
 > 
 
+</div>
+
 
 ---
 📖 README:
