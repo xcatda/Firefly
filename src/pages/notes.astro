@@ -14,6 +14,8 @@ interface NoteItem {
 	text: string;
 	html: string;
 	order: number;
+	task: boolean;
+	checked: boolean;
 }
 
 const notesFile = path.join(process.cwd(), "src/content/notes/notes.md");
@@ -56,6 +58,16 @@ if (fs.existsSync(notesFile)) {
 		}
 
 		if (!body) continue;
+
+		let task = false;
+		let checked = false;
+		const taskMatch = body.match(/^\[([ xX])\]\s+(.+)$/);
+		if (taskMatch) {
+			task = true;
+			checked = taskMatch[1].toLowerCase() === "x";
+			body = taskMatch[2];
+		}
+
 		notes.push({
 			date,
 			text: body,
@@ -69,6 +81,8 @@ if (fs.existsSync(notesFile)) {
 				},
 			}),
 			order: notes.length,
+			task,
+			checked,
 		});
 	}
 }
@@ -126,7 +140,27 @@ for (const note of notes) {
                 )}
                 <ul class="notes-items m-0 p-0 list-none space-y-1.5">
                   {group.items.map((note) => (
-                    <li class="note-content text-[0.95rem] leading-relaxed text-(--deep-text) break-words" set:html={note.html} />
+                    <li
+                      class:list={[
+                        "note-content text-[0.95rem] leading-relaxed text-(--deep-text) break-words",
+                        { "note-task": note.task },
+                      ]}
+                    >
+                      {note.task ? (
+                        <span class="note-task-row">
+                          <input
+                            type="checkbox"
+                            class="note-check"
+                            checked={note.checked}
+                            disabled
+                            aria-label={note.checked ? "已完成" : "未完成"}
+                          />
+                          <span class="note-task-text" set:html={note.html} />
+                        </span>
+                      ) : (
+                        <Fragment set:html={note.html} />
+                      )}
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -177,5 +211,44 @@ for (const note of notes) {
     border-radius: 4px;
     background: var(--btn-plain-bg-hover);
     font-size: 0.9em;
+  }
+
+  .note-task-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+  }
+
+  .note-check {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
+    width: 1.05em;
+    height: 1.05em;
+    margin: 0.2em 0 0;
+    border: 1.5px solid var(--content-meta);
+    border-radius: 0.32em;
+    background-color: transparent;
+    pointer-events: none;
+  }
+
+  .note-check:checked {
+    border-color: var(--primary);
+    background-color: var(--primary);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 82%;
+  }
+
+  .note-task-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .note-check:checked + .note-task-text {
+    color: var(--content-meta);
+    text-decoration: line-through;
+    text-decoration-color: var(--content-meta);
   }
 </style>
